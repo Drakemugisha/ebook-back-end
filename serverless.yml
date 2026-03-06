@@ -1,0 +1,86 @@
+service: ebook-backend
+
+provider:
+  name: aws
+  runtime: python3.11
+  region: us-east-1
+  stage: dev
+  environment:
+    FLUTTERWAVE_SECRET_KEY: ${env:FLUTTERWAVE_SECRET_KEY}
+    FLUTTERWAVE_PUBLIC_KEY: ${env:FLUTTERWAVE_PUBLIC_KEY}
+    FLUTTERWAVE_WEBHOOK_SECRET: ${env:FLUTTERWAVE_WEBHOOK_SECRET}
+    S3_BUCKET_NAME: ${env:S3_BUCKET_NAME}
+    DYNAMODB_TABLE: purchases
+    SES_EMAIL_SENDER: ${env:SES_EMAIL_SENDER}
+    EBOOK_PRICE: ${env:EBOOK_PRICE, "10.0"}
+    EBOOK_CURRENCY: ${env:EBOOK_CURRENCY, "USD"}
+    FLUTTERWAVE_REDIRECT_URL: ${env:FLUTTERWAVE_REDIRECT_URL, "https://example.com/payment-complete"}
+
+functions:
+  createPayment:
+    handler: create_payment.lambda_handler
+    events:
+      - http:
+          path: create-payment
+          method: post
+          cors: true
+
+  flutterwaveWebhook:
+    handler: flutterwave_webhook.lambda_handler
+    events:
+      - http:
+          path: flutterwave-webhook
+          method: post
+
+  generateDownload:
+    handler: generate_download.lambda_handler
+    events:
+      - http:
+          path: download
+          method: get
+          cors: true
+
+  sendEmail:
+    handler: send_email.lambda_handler
+
+  releasePreorders:
+    handler: release_preorders.lambda_handler
+    events:
+      - http:
+          path: admin/release-preorders
+          method: post
+          cors: true
+          authorizer: aws_iam
+
+package:
+  individually: false
+  exclude:
+    - node_modules/**
+    - .venv/**
+
+plugins:
+  - serverless-python-requirements
+
+custom:
+  pythonRequirements:
+    dockerizePip: true
+    slim: true
+
+resources:
+  Resources:
+    PurchasesTable:
+      Type: AWS::DynamoDB::Table
+      Properties:
+        TableName: purchases
+        BillingMode: PAY_PER_REQUEST
+        AttributeDefinitions:
+          - AttributeName: pk
+            AttributeType: S
+          - AttributeName: sk
+            AttributeType: S
+        KeySchema:
+          - AttributeName: pk
+            KeyType: HASH
+          - AttributeName: sk
+            KeyType: RANGE
+
