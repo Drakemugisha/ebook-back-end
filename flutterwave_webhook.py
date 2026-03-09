@@ -5,6 +5,7 @@ from typing import Any, Dict
 from services import dynamodb_service
 from services import flutterwave_service
 from services import email_service
+from services import newsletter_service
 from utils import security
 from services import s3_service
 
@@ -74,6 +75,12 @@ def lambda_handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
             tx_ref=tx_ref,
             flutterwave_reference=flutterwave_reference,
         )
+
+        # Auto-add purchaser to newsletter
+        try:
+            newsletter_service.add_subscriber(email, source="purchase")
+        except Exception as exc:
+            logger.exception("Failed to add purchaser to newsletter: %s", exc)
 
         # Generate secure download token and store it
         token_payload = security.generate_download_token(email=email, ebook_id=ebook_id)

@@ -5,12 +5,36 @@ provider:
   runtime: python3.11
   region: us-east-1
   stage: dev
+  iam:
+    role:
+      statements:
+        - Effect: Allow
+          Action:
+            - dynamodb:GetItem
+            - dynamodb:PutItem
+            - dynamodb:UpdateItem
+            - dynamodb:Scan
+            - dynamodb:Query
+            - dynamodb:BatchGetItem
+          Resource:
+            - arn:aws:dynamodb:${self:provider.region}:*:table/purchases
+            - arn:aws:dynamodb:${self:provider.region}:*:table/newsletter_subscribers
+        - Effect: Allow
+          Action:
+            - ses:SendEmail
+            - ses:SendRawEmail
+          Resource: "*"
+        - Effect: Allow
+          Action:
+            - s3:GetObject
+          Resource: "*"
   environment:
     FLUTTERWAVE_SECRET_KEY: ${env:FLUTTERWAVE_SECRET_KEY}
     FLUTTERWAVE_PUBLIC_KEY: ${env:FLUTTERWAVE_PUBLIC_KEY}
     FLUTTERWAVE_WEBHOOK_SECRET: ${env:FLUTTERWAVE_WEBHOOK_SECRET}
     S3_BUCKET_NAME: ${env:S3_BUCKET_NAME}
     DYNAMODB_TABLE: purchases
+    DYNAMODB_NEWSLETTER_TABLE: newsletter_subscribers
     SES_EMAIL_SENDER: ${env:SES_EMAIL_SENDER}
     EBOOK_PRICE: ${env:EBOOK_PRICE, "10.0"}
     EBOOK_CURRENCY: ${env:EBOOK_CURRENCY, "USD"}
@@ -52,6 +76,32 @@ functions:
           cors: true
           authorizer: aws_iam
 
+  subscribeNewsletter:
+    handler: subscribe_newsletter.lambda_handler
+    events:
+      - http:
+          path: newsletter/subscribe
+          method: post
+          cors: true
+
+  adminAddNewsletter:
+    handler: admin_add_newsletter.lambda_handler
+    events:
+      - http:
+          path: admin/newsletter
+          method: post
+          cors: true
+          authorizer: aws_iam
+
+  adminBroadcastNewsletter:
+    handler: admin_broadcast_newsletter.lambda_handler
+    events:
+      - http:
+          path: admin/newsletter/broadcast
+          method: post
+          cors: true
+          authorizer: aws_iam
+
 package:
   individually: false
   exclude:
@@ -83,4 +133,16 @@ resources:
             KeyType: HASH
           - AttributeName: sk
             KeyType: RANGE
+
+    NewsletterTable:
+      Type: AWS::DynamoDB::Table
+      Properties:
+        TableName: newsletter_subscribers
+        BillingMode: PAY_PER_REQUEST
+        AttributeDefinitions:
+          - AttributeName: email
+            AttributeType: S
+        KeySchema:
+          - AttributeName: email
+            KeyType: HASH
 

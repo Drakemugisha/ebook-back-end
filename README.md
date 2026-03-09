@@ -10,7 +10,7 @@ Implements preorders and purchases with Flutterwave, secure S3 download links, D
 - **Runtime**: AWS Lambda (Python 3.11)
 - **Framework**: Serverless Framework
 - **Payments**: Flutterwave (sandbox or live via env vars)
-- **Storage**: DynamoDB (purchases + download tokens), S3 (ebook file)
+- **Storage**: DynamoDB (purchases + download tokens; newsletter subscribers in a separate table), S3 (ebook file)
 - **Email**: Amazon SES
 
 ---
@@ -46,7 +46,7 @@ sls deploy
 
 ---
 
-## Endpoints & Payloadsz
+## Endpoints & Payloads
 
 ### 1. `POST /create-payment`
 
@@ -235,6 +235,100 @@ Admin-only endpoint (protected with IAM in `serverless.yml`) to release all paid
 
 ---
 
+### 6. `POST /newsletter/subscribe`
+
+Public endpoint to subscribe an email to the newsletter. Stored in the **newsletter_subscribers** DynamoDB table. The subscriber is automatically sent a **confirmation email** (“You're subscribed to our newsletter”).
+
+**Request (JSON body)**:
+
+```json
+{
+  "email": "user@example.com"
+}
+```
+
+**Response (200)**:
+
+```json
+{
+  "message": "Subscribed successfully",
+  "email": "user@example.com"
+}
+```
+
+---
+
+### 7. `POST /admin/newsletter`
+
+Admin-only endpoint (IAM auth) to add one or more emails to the newsletter list.
+
+**Request (single email)**:
+
+```json
+{
+  "email": "someone@example.com"
+}
+```
+
+**Request (multiple emails)**:
+
+```json
+{
+  "emails": ["a@example.com", "b@example.com"]
+}
+```
+
+**Response (200)**:
+
+```json
+{
+  "message": "Newsletter list updated",
+  "added": ["a@example.com", "b@example.com"],
+  "count": 2
+}
+```
+
+Each added address receives the same subscription confirmation email. **Newsletter auto-add**: Users who preorder (via `POST /create-payment`) or complete a purchase (via Flutterwave webhook) are automatically added to the newsletter table with `source` set to `preorder` or `purchase` respectively.
+
+---
+
+### 8. `POST /admin/newsletter/broadcast`
+
+Admin-only endpoint (IAM auth) to send an email to **all** newsletter subscribers. Use for announcements, updates, or campaigns.
+
+**Request (JSON body)**:
+
+```json
+{
+  "subject": "Monthly update from Ebook Store",
+  "body": "Hi,\n\nHere is our latest news...\n\nBest regards,\nEbook Store"
+}
+```
+
+Optional HTML version:
+
+```json
+{
+  "subject": "Monthly update",
+  "body": "Plain text fallback...",
+  "body_html": "<p>Hi,</p><p>Here is our latest news...</p>"
+}
+```
+
+**Response (200)**:
+
+```json
+{
+  "message": "Broadcast completed",
+  "sent_count": 42,
+  "failed_count": 0,
+  "sent": ["a@example.com", "b@example.com", "..."],
+  "failed": []
+}
+```
+
+---
+
 ## Notes for the React Frontend
 
 - All HTTP Lambdas return **JSON** responses suitable for consumption via `fetch`/`axios`.
@@ -243,7 +337,9 @@ Admin-only endpoint (protected with IAM in `serverless.yml`) to release all paid
   2. Redirect to `checkout_url` from the response.
   3. Flutterwave calls `/flutterwave-webhook` after payment.
   4. User receives email with secure download link.
-  5. Optional: frontend “Download” button can call `GET /download` with email + ebook_id or a provided token.
+  5. Preorders and purchasers are automatically added to the newsletter list.
+  6. Optional: frontend “Download” button can call `GET /download` with email + ebook_id or a provided token.
+  7. Newsletter signup: call `POST /newsletter/subscribe` with `{ "email": "..." }`.
 
 ---
 

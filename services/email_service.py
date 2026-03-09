@@ -77,6 +77,29 @@ def send_download_link(email: str, ebook_id: str, download_url: str) -> Dict[str
     return _send_email(email, subject, body_text, body_html)
 
 
+def send_newsletter_subscription_confirmation(email: str) -> Dict[str, Any]:
+    subject = "You're subscribed to our newsletter"
+    body_text = (
+        "Hi,\n\n"
+        "You have successfully subscribed to our newsletter. "
+        "We'll send you updates and news from time to time.\n\n"
+        "Best regards,\n"
+        "Ebook Store"
+    )
+    body_html = (
+        "<p>Hi,</p>"
+        "<p>You have successfully subscribed to our newsletter. "
+        "We'll send you updates and news from time to time.</p>"
+        "<p>Best regards,<br/>Ebook Store</p>"
+    )
+    return _send_email(email, subject, body_text, body_html)
+
+
+def send_newsletter_broadcast(recipient: str, subject: str, body_text: str, body_html: str | None = None) -> Dict[str, Any]:
+    """Send a custom newsletter message to one recipient (used by admin broadcast)."""
+    return _send_email(recipient, subject, body_text, body_html)
+
+
 def send_preorder_release_notification(email: str, ebook_id: str, download_url: str) -> Dict[str, Any]:
     subject = "Your preordered ebook is now available"
     body_text = (

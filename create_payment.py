@@ -7,6 +7,7 @@ from typing import Any, Dict
 from services import dynamodb_service
 from services import flutterwave_service
 from services import email_service
+from services import newsletter_service
 
 
 logger = logging.getLogger()
@@ -82,6 +83,12 @@ def lambda_handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
             currency=currency,
             tx_ref=tx_ref,
         )
+
+        # Auto-add to newsletter (preorder = subscriber)
+        try:
+            newsletter_service.add_subscriber(email, source="preorder")
+        except Exception as exc:
+            logger.exception("Failed to add preorder to newsletter: %s", exc)
 
         # Send preorder confirmation email
         try:
